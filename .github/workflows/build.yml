@@ -15,13 +15,13 @@ jobs:
       - name: Build Kernel
         uses: dabao1955/kernel_build_action@main
         with:
-          kernel-url: https://github.com/AcmeUI-Devices/android_kernel_xiaomi_cas
-          kernel-dir: msm-4.19
-          kernel-branch: taffy
-          config: cas_defconfig
-          arch: arm64
+          kernel-url: https://github.com/malnarchy/android_kernel_-xiaomi-ice.git
+          kernel-dir: ice-4.19
+          kernel-branch: main
+          config: ice_defconfig
+          arch: arm
           aosp-gcc: true
-          aosp-clang: true
+          aosp-clang: false
           ksu: true
           ksu-version: main
           android-version: 12
