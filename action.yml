@@ -29,7 +29,7 @@ inputs:
   arch:
     description: 'Target CPU architecture for cross-compilation'
     required: true
-    default: arm64
+    default: arm32
   android-version:
     description: 'Android version for AOSP toolchain selection'
     required: false
