@@ -20,8 +20,8 @@ jobs:
           kernel-branch: main
           config: ice_defconfig
           arch: arm
-          aosp-gcc: true
-          aosp-clang: false
+          aosp-gcc: false
+          aosp-clang: true
           ksu: true
           ksu-version: main
           android-version: 12
