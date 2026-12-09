@@ -38,11 +38,11 @@ jobs:
     - name: Build Kernel
       uses: ./
       with:
-          kernel-url: https://github.com/malnarchy/android_kernel_-xiaomi-ice.git
+          kernel-url: https://github.com/malnarchy/Xiaomi_Kernel_OpenSource
           kernel-dir: mtk-4.19
-          kernel-branch: main
+          kernel-branch: ice-s-oss
           config: ice_defconfig
-          arch: armv7a
+          arch: arm
           aosp-gcc: true
           aosp-clang: true
           ksu: true
