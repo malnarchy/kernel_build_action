@@ -44,7 +44,7 @@ jobs:
           config: ice_defconfig
           arch: arm
           aosp-gcc: true
-          aosp-clang: true
+          aosp-clang: false
           ksu: true
           ksu-version: main
           android-version: 12
