@@ -42,7 +42,7 @@ jobs:
           kernel-dir: mtk-4.19
           kernel-branch: main
           config: ice_defconfig
-          arch: arm
+          arch: armv7a
           aosp-gcc: true
           aosp-clang: true
           ksu: true
