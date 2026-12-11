@@ -52,12 +52,12 @@ export async function buildKernel(config: BuildConfig): Promise<boolean> {
     cmdCc = 'clang';
 
     if (config.toolchain.gcc64Path || config.toolchain.gcc32Path) {
-      if (config.toolchain.gcc64Path && config.toolchain.gcc64Prefix) {
-        cmdCrossCompile = path.join(
-          config.toolchain.gcc64Path,
-          'bin',
-          `${config.toolchain.gcc64Prefix}-`
-        );
+      const primaryGccPath =
+        config.arch === 'arm' ? config.toolchain.gcc32Path : config.toolchain.gcc64Path;
+      const primaryGccPrefix =
+        config.arch === 'arm' ? config.toolchain.gcc32Prefix : config.toolchain.gcc64Prefix;
+      if (primaryGccPath && primaryGccPrefix) {
+        cmdCrossCompile = path.join(primaryGccPath, 'bin', `${primaryGccPrefix}-`);
       }
       if (config.toolchain.gcc32Path && config.toolchain.gcc32Prefix) {
         cmdCrossCompileArm32 = path.join(
@@ -69,7 +69,11 @@ export async function buildKernel(config: BuildConfig): Promise<boolean> {
     }
   } else if (config.toolchain.gcc64Path || config.toolchain.gcc32Path) {
     // Use GCC only
-    if (config.toolchain.gcc64Path && config.toolchain.gcc64Prefix) {
+    if (config.arch === 'arm' && config.toolchain.gcc32Path && config.toolchain.gcc32Prefix) {
+      cmdCc = path.join(config.toolchain.gcc32Path, 'bin', `${config.toolchain.gcc32Prefix}-gcc`);
+      cmdCrossCompile = `${config.toolchain.gcc32Prefix}-`;
+      cmdPath = path.join(config.toolchain.gcc32Path, 'bin');
+    } else if (config.toolchain.gcc64Path && config.toolchain.gcc64Prefix) {
       cmdCc = path.join(config.toolchain.gcc64Path, 'bin', `${config.toolchain.gcc64Prefix}-gcc`);
       cmdCrossCompile = `${config.toolchain.gcc64Prefix}-`;
       cmdPath = path.join(config.toolchain.gcc64Path, 'bin');

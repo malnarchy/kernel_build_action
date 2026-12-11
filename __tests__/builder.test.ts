@@ -1376,10 +1376,44 @@ describe('System toolchain architecture-specific defaults', () => {
     expect(makeCall).toBeDefined();
     if (makeCall) {
       const makeArgs = makeCall[1] as string[];
+      const crossCompileArg = makeArgs.find((arg) => arg.startsWith('CROSS_COMPILE='));
       const tripleArg = makeArgs.find((arg) => arg.startsWith('CLANG_TRIPLE='));
+      expect(crossCompileArg).toBe(
+        'CROSS_COMPILE=/aosp-gcc-32/bin/arm-linux-androideabi-4.9-'
+      );
       expect(tripleArg).toBeDefined();
       expect(tripleArg).toBe('CLANG_TRIPLE=arm-linux-gnueabihf-');
       expect(tripleArg).not.toMatch(/android/i);
+    }
+  });
+
+  it('uses the 32-bit GCC prefix as CROSS_COMPILE for arm with both toolchains', async () => {
+    vi.mocked(fs.mkdirSync).mockImplementation(() => undefined);
+    vi.mocked(fs.appendFileSync).mockImplementation(() => undefined);
+    vi.mocked(exec.exec).mockResolvedValue(0);
+
+    const config: BuildConfig = {
+      kernelDir: '/kernel',
+      arch: 'arm',
+      config: 'defconfig',
+      toolchain: {
+        clangPath: '/clang',
+        gcc64Path: '/gcc-64',
+        gcc64Prefix: 'aarch64-linux-android',
+        gcc32Path: '/gcc-32',
+        gcc32Prefix: 'arm-linux-androideabi',
+      },
+      extraMakeArgs: '',
+      useCcache: false,
+    };
+
+    await buildKernel(config);
+
+    const makeCall = vi.mocked(exec.exec).mock.calls.find((call) => call[0] === 'make');
+    expect(makeCall).toBeDefined();
+    if (makeCall) {
+      const makeArgs = makeCall[1] as string[];
+      expect(makeArgs).toContain('CROSS_COMPILE=/gcc-32/bin/arm-linux-androideabi-');
     }
   });
 
