@@ -62,7 +62,10 @@ describe('uploadArtifacts', () => {
   it('uploads kernel bootimg artifact', async () => {
     vi.mocked(fs.existsSync).mockReturnValue(true);
     vi.mocked(fs.readdirSync).mockReturnValue(['boot.img'] as any);
-    vi.mocked(fs.statSync).mockReturnValue({ isFile: () => true } as fs.Stats);
+    vi.mocked(fs.statSync).mockReturnValue({
+      isDirectory: () => false,
+      isFile: () => true,
+    } as fs.Stats);
 
     const mockUpload = vi.fn().mockResolvedValue(undefined);
     mockArtifactClientUpload(mockUpload);
@@ -81,7 +84,10 @@ describe('uploadArtifacts', () => {
 
     vi.mocked(fs.existsSync).mockReturnValue(true);
     vi.mocked(fs.readdirSync).mockReturnValue(['anykernel.zip'] as any);
-    vi.mocked(fs.statSync).mockReturnValue({ isFile: () => true } as fs.Stats);
+    vi.mocked(fs.statSync).mockReturnValue({
+      isDirectory: () => false,
+      isFile: () => true,
+    } as fs.Stats);
 
     const mockUpload = vi.fn().mockResolvedValue(undefined);
     mockArtifactClientUpload(mockUpload);
@@ -98,15 +104,21 @@ describe('uploadArtifacts', () => {
   it('throws error when no files to upload', async () => {
     vi.mocked(fs.existsSync).mockReturnValue(true);
     vi.mocked(fs.readdirSync).mockReturnValue(['subdir'] as any);
-    vi.mocked(fs.statSync).mockReturnValue({ isFile: () => false } as fs.Stats);
+    vi.mocked(fs.statSync).mockReturnValue({
+      isDirectory: () => false,
+      isFile: () => false,
+    } as fs.Stats);
 
-    await expect(uploadArtifacts(baseConfig)).rejects.toThrow('No files to upload');
+    await expect(uploadArtifacts(baseConfig)).rejects.toThrow('No files found in build directory');
   });
 
   it('handles upload errors', async () => {
     vi.mocked(fs.existsSync).mockReturnValue(true);
     vi.mocked(fs.readdirSync).mockReturnValue(['boot.img'] as any);
-    vi.mocked(fs.statSync).mockReturnValue({ isFile: () => true } as fs.Stats);
+    vi.mocked(fs.statSync).mockReturnValue({
+      isDirectory: () => false,
+      isFile: () => true,
+    } as fs.Stats);
 
     const mockUpload = vi.fn().mockRejectedValue(new Error('Upload failed'));
     mockArtifactClientUpload(mockUpload);
@@ -117,7 +129,10 @@ describe('uploadArtifacts', () => {
   it('uploads multiple files', async () => {
     vi.mocked(fs.existsSync).mockReturnValue(true);
     vi.mocked(fs.readdirSync).mockReturnValue(['boot.img', 'dtbo.img', 'dtb'] as any);
-    vi.mocked(fs.statSync).mockReturnValue({ isFile: () => true } as fs.Stats);
+    vi.mocked(fs.statSync).mockReturnValue({
+      isDirectory: () => false,
+      isFile: () => true,
+    } as fs.Stats);
 
     const mockUpload = vi.fn().mockResolvedValue(undefined);
     mockArtifactClientUpload(mockUpload);
@@ -127,6 +142,31 @@ describe('uploadArtifacts', () => {
     expect(mockUpload).toHaveBeenCalledWith(
       'kernel-built-bootimg',
       ['/build/boot.img', '/build/dtbo.img', '/build/dtb'],
+      '/build'
+    );
+  });
+
+  it('includes nested AnyKernel3 installer files in the artifact', async () => {
+    const config = { ...baseConfig, anykernel3: true };
+    vi.mocked(fs.existsSync).mockReturnValue(true);
+    vi.mocked(fs.readdirSync).mockImplementation((dir) => {
+      if (String(dir) === '/build') return ['META-INF', 'anykernel.sh'] as any;
+      if (String(dir) === '/build/META-INF') return ['update-binary'] as any;
+      return [] as any;
+    });
+    vi.mocked(fs.statSync).mockImplementation((file) => ({
+      isDirectory: () => String(file) === '/build/META-INF',
+      isFile: () => String(file) !== '/build/META-INF',
+    }) as fs.Stats);
+
+    const mockUpload = vi.fn().mockResolvedValue(undefined);
+    mockArtifactClientUpload(mockUpload);
+
+    await uploadArtifacts(config);
+
+    expect(mockUpload).toHaveBeenCalledWith(
+      'Anykernel3-flasher',
+      ['/build/META-INF/update-binary', '/build/anykernel.sh'],
       '/build'
     );
   });
@@ -205,6 +245,7 @@ describe('getArtifactInfo', () => {
     vi.mocked(fs.readdirSync).mockReturnValue(['boot.img', 'subdir'] as any);
     vi.mocked(fs.statSync).mockImplementation((path) => {
       return {
+        isDirectory: () => false,
         isFile: () => String(path).endsWith('.img'),
         size: 1024 * 1024,
       } as fs.Stats;
@@ -222,6 +263,7 @@ describe('logArtifacts', () => {
     vi.mocked(fs.existsSync).mockReturnValue(true);
     vi.mocked(fs.readdirSync).mockReturnValue(['boot.img'] as any);
     vi.mocked(fs.statSync).mockReturnValue({
+      isDirectory: () => false,
       isFile: () => true,
       size: 1024 * 1024 * 15,
     } as fs.Stats);

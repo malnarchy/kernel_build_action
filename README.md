@@ -143,6 +143,7 @@ Or use the [preset workflow file](https://github.com/dabao1955/kernel_build_acti
 | other-clang-branch | false | Branch name of clang toolchain | main |
 | anykernel3 | false | Use AnyKernel3 to package the compiled kernel. (if false, must provide bootimg-url) | false |
 | anykernel3-url | false | URL for third-party AnyKernel3 | https://github.com/username/AnyKernel3 |
+| anykernel3-device | false | Device codename required by the generated AnyKernel3 installer | ice |
 | release | false | Auto-publish kernel release after build | true |
 | access-token | false | GitHub access token (needed for auto release) | ghp_xxxxxx |
 | bootimg-url | false | URL to download local boot.img (required if anykernel3 = false) | https://127.0.0.1/boot.img |

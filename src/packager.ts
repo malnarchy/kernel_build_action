@@ -10,6 +10,7 @@ export interface PackageConfig {
   arch: string;
   anykernel3: boolean;
   anykernel3Url?: string;
+  anykernel3Device?: string;
   bootimgUrl?: string;
   buildDir: string;
   release?: boolean;
@@ -144,18 +145,40 @@ export async function packageAnyKernel3(config: PackageConfig): Promise<void> {
   } else {
     await exec.exec('git', ['clone', '--', 'https://github.com/osm0sis/AnyKernel3', anykernelDir]);
 
-    // Modify anykernel.sh for generic use
     const anykernelSh = path.join(anykernelDir, 'anykernel.sh');
-    if (fs.existsSync(anykernelSh)) {
-      let content = fs.readFileSync(anykernelSh, 'utf-8');
-      content = content.replace(
-        /BLOCK=\/dev\/block\/platform\/omap\/omap_hsmmc\.0\/by-name\/boot;/g,
-        'BLOCK=auto;'
-      );
-      content = content.replace(/do\.devicecheck=1/g, 'do.devicecheck=0');
-      content = content.replace(/IS_SLOT_DEVICE=0;/g, 'IS_SLOT_DEVICE=auto;');
-      fs.writeFileSync(anykernelSh, content);
+    if (!fs.existsSync(anykernelSh)) {
+      throw new Error('AnyKernel3 repository is missing anykernel.sh');
     }
+
+    const device = config.anykernel3Device ?? '';
+    if (device && !/^[a-zA-Z0-9._-]+$/.test(device)) {
+      throw new Error('anykernel3-device may contain only letters, numbers, dots, underscores, and hyphens');
+    }
+
+    fs.writeFileSync(
+      anykernelSh,
+      `### AnyKernel3 installer
+properties() { '
+kernel.string=Android kernel
+do.devicecheck=${device ? 1 : 0}
+device.name1=${device}
+do.modules=0
+do.systemless=1
+do.cleanup=1
+do.cleanuponabort=0
+'; }
+
+BLOCK=auto;
+IS_SLOT_DEVICE=auto;
+RAMDISK_COMPRESSION=auto;
+PATCH_VBMETA_FLAG=auto;
+
+. tools/ak3-core.sh;
+
+dump_boot;
+write_boot;
+`
+    );
   }
 
   // Find and copy kernel image
@@ -208,13 +231,11 @@ export async function packageAnyKernel3(config: PackageConfig): Promise<void> {
   // Create build directory and copy files
   fs.mkdirSync(config.buildDir, { recursive: true });
 
-  // Create zip if releasing, otherwise copy files
   if (config.release) {
     const zipPath = path.resolve(config.buildDir, 'AnyKernel3-flasher.zip');
     await exec.exec('zip', ['-r', zipPath, '.'], { cwd: anykernelDir });
     core.info(`Created: ${zipPath}`);
   } else {
-    // Copy all files to build directory
     const entries = fs.readdirSync(anykernelDir);
     for (const entry of entries) {
       const srcPath = path.join(anykernelDir, entry);

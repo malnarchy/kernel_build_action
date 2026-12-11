@@ -393,29 +393,33 @@ describe('packageAnyKernel3', () => {
     );
   });
 
-  it('creates zip when release is true', async () => {
-    const config = { ...baseConfig, release: true };
+  it('generates a device-checked installer and copies AnyKernel3 files when not releasing', async () => {
+    const config = { ...baseConfig, anykernel3Device: 'ice' };
 
     vi.mocked(fs.existsSync).mockImplementation((p) => {
       const path = String(p);
-      return path.includes('Image') || !path.includes('AnyKernel3');
+      return path.includes('Image') || path.includes('anykernel.sh');
     });
     vi.mocked(fs.statSync).mockReturnValue({ isDirectory: () => false } as fs.Stats);
     vi.mocked(fs.copyFileSync).mockImplementation(() => undefined);
     vi.mocked(fs.readdirSync).mockReturnValue(['anykernel.sh', 'Image'] as any);
+    vi.mocked(fs.writeFileSync).mockImplementation((path, content) => {
+      if (String(path).endsWith('anykernel.sh')) {
+        expect(content).toContain('do.devicecheck=1');
+        expect(content).toContain('device.name1=ice');
+        expect(content).toContain('. tools/ak3-core.sh;');
+        expect(content).toContain('write_boot;');
+      }
+    });
     vi.mocked(exec.exec).mockResolvedValue(0);
 
     await packageAnyKernel3(config);
 
-    // Verify mkdirSync is called before zip command
-    expect(fs.mkdirSync).toHaveBeenCalledWith('/build', { recursive: true });
-
-    // Verify zip command uses absolute path
-    expect(exec.exec).toHaveBeenCalledWith(
-      'zip',
-      expect.arrayContaining(['-r', expect.stringMatching(/^\/.*AnyKernel3-flasher\.zip$/)]),
-      expect.objectContaining({ cwd: 'AnyKernel3' })
+    expect(fs.copyFileSync).toHaveBeenCalledWith(
+      expect.any(String),
+      expect.stringContaining('/build/Image')
     );
+    expect(exec.exec).not.toHaveBeenCalledWith('zip', expect.any(Array), expect.any(Object));
   });
 
   it('copies files instead of zip when release is false', async () => {
@@ -435,7 +439,6 @@ describe('packageAnyKernel3', () => {
       } as fs.Stats;
     });
     vi.mocked(fs.copyFileSync).mockImplementation(() => undefined);
-    vi.mocked(fs.readFileSync).mockReturnValue('do.devicecheck=1');
     vi.mocked(fs.writeFileSync).mockImplementation(() => undefined);
     vi.mocked(fs.readdirSync).mockImplementation((p, options) => {
       const path = String(p);
@@ -455,34 +458,13 @@ describe('packageAnyKernel3', () => {
 
     await packageAnyKernel3(baseConfig);
 
-    expect(fs.cpSync).toHaveBeenCalled();
+    expect(fs.cpSync).toHaveBeenCalledWith(
+      expect.stringContaining('subdir'),
+      expect.stringContaining('subdir'),
+      { recursive: true }
+    );
+    expect(fs.copyFileSync).toHaveBeenCalled();
     expect(exec.exec).not.toHaveBeenCalledWith('zip', expect.any(Array), expect.any(Object));
-  });
-
-  it('modifies anykernel.sh for generic use with default URL', async () => {
-    const originalContent = `BLOCK=/dev/block/platform/omap/omap_hsmmc.0/by-name/boot;
-do.devicecheck=1
-IS_SLOT_DEVICE=0;`;
-
-    vi.mocked(fs.existsSync).mockImplementation((p) => {
-      const path = String(p);
-      return path.includes('anykernel.sh') || path.includes('Image');
-    });
-    vi.mocked(fs.statSync).mockReturnValue({ isDirectory: () => false } as fs.Stats);
-    vi.mocked(fs.readFileSync).mockReturnValue(originalContent);
-    vi.mocked(fs.writeFileSync).mockImplementation((path, content) => {
-      expect(content).toContain('BLOCK=auto;');
-      expect(content).toContain('do.devicecheck=0');
-      expect(content).toContain('IS_SLOT_DEVICE=auto;');
-    });
-    vi.mocked(fs.copyFileSync).mockImplementation(() => undefined);
-    vi.mocked(fs.readdirSync).mockReturnValue(['anykernel.sh', 'Image'] as any);
-    vi.mocked(fs.cpSync).mockImplementation(() => undefined);
-    vi.mocked(exec.exec).mockResolvedValue(0);
-
-    await packageAnyKernel3(baseConfig);
-
-    expect(fs.writeFileSync).toHaveBeenCalled();
   });
 
   it('handles missing DTBO and DTB files gracefully', async () => {
@@ -648,14 +630,21 @@ IS_SLOT_DEVICE=0;`;
 
     await packageAnyKernel3(baseConfig);
 
-    expect(fs.copyFileSync).toHaveBeenCalledTimes(5); // kernel + dtbo + dtb + anykernel.sh copy + file removal loop
+    expect(fs.copyFileSync).toHaveBeenCalledTimes(5); // kernel + DTBO + DTB + AnyKernel3 root files
     expect(core.info).toHaveBeenCalledWith(expect.stringContaining('Copied kernel'));
     expect(core.info).toHaveBeenCalledWith(expect.stringContaining('Copied dtbo'));
     expect(core.info).toHaveBeenCalledWith(expect.stringContaining('Copied dtb'));
   });
 
   it('removes unnecessary files from AnyKernel3 directory', async () => {
-    const existingFiles = new Set(['.git', '.gitattributes', '.gitignore', 'README.md', 'Image']);
+    const existingFiles = new Set([
+      '.git',
+      '.gitattributes',
+      '.gitignore',
+      'README.md',
+      'Image',
+      'anykernel.sh',
+    ]);
     vi.mocked(fs.existsSync).mockImplementation((p) => {
       const path = String(p);
       for (const file of existingFiles) {
@@ -765,7 +754,7 @@ IS_SLOT_DEVICE=0;`;
     );
   });
 
-  it('copies files recursively in non-release mode with subdirectories', async () => {
+  it('packages subdirectories into the flashable zip in non-release mode', async () => {
     const config = { ...baseConfig, release: false };
 
     vi.mocked(fs.existsSync).mockImplementation((p) => {
@@ -822,7 +811,7 @@ describe('packageKernel', () => {
 
     vi.mocked(fs.existsSync).mockImplementation((p) => {
       const path = String(p);
-      return path.includes('Image') || !path.includes('AnyKernel3');
+      return path.includes('Image') || path.includes('anykernel.sh');
     });
     vi.mocked(fs.statSync).mockReturnValue({ isDirectory: () => false } as fs.Stats);
     vi.mocked(fs.copyFileSync).mockImplementation(() => undefined);

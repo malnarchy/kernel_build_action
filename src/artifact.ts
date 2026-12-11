@@ -9,6 +9,20 @@ export interface ArtifactConfig {
   release: boolean;
 }
 
+function collectFiles(dir: string): string[] {
+  const files: string[] = [];
+  for (const entry of fs.readdirSync(dir)) {
+    const fullPath = path.join(dir, entry);
+    const stat = fs.statSync(fullPath);
+    if (stat.isDirectory()) {
+      files.push(...collectFiles(fullPath));
+    } else if (stat.isFile()) {
+      files.push(fullPath);
+    }
+  }
+  return files;
+}
+
 /**
  * Upload build artifacts
  */
@@ -23,28 +37,14 @@ export async function uploadArtifacts(config: ArtifactConfig): Promise<void> {
     throw new Error(`Build directory not found: ${config.buildDir}`);
   }
 
-  const entries = fs.readdirSync(config.buildDir);
-  if (entries.length === 0) {
+  const files = collectFiles(config.buildDir);
+  if (files.length === 0) {
     throw new Error('No files found in build directory');
   }
 
   const artifactName = config.anykernel3 ? 'Anykernel3-flasher' : 'kernel-built-bootimg';
 
   core.startGroup(`Uploading artifact: ${artifactName}`);
-
-  // Get all files in build directory
-  const files: string[] = [];
-  for (const entry of entries) {
-    const fullPath = path.join(config.buildDir, entry);
-    const stat = fs.statSync(fullPath);
-    if (stat.isFile()) {
-      files.push(fullPath);
-    }
-  }
-
-  if (files.length === 0) {
-    throw new Error('No files to upload');
-  }
 
   // Upload artifacts
   const artifactClient = new artifact.DefaultArtifactClient();
